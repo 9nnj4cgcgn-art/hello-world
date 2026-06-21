@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mon App</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 40px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+    h1 { font-size: 1.8rem; margin-bottom: 8px; color: #1a1a2e; }
+    .subtitle { color: #666; margin-bottom: 32px; font-size: 0.95rem; }
+    .tabs { display: flex; gap: 0; margin-bottom: 28px; border-bottom: 2px solid #eee; }
+    .tab {
+      flex: 1; padding: 10px; background: none; border: none; cursor: pointer;
+      font-size: 0.95rem; color: #888; font-weight: 500; transition: color 0.2s;
+      border-bottom: 2px solid transparent; margin-bottom: -2px;
+    }
+    .tab.active { color: #667eea; border-bottom-color: #667eea; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; color: #444; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 12px 14px; border: 1.5px solid #ddd; border-radius: 8px;
+      font-size: 1rem; margin-bottom: 16px; transition: border-color 0.2s;
+    }
+    input:focus { outline: none; border-color: #667eea; }
+    button.primary {
+      width: 100%; padding: 13px; background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white; border: none; border-radius: 8px; font-size: 1rem;
+      font-weight: 600; cursor: pointer; transition: opacity 0.2s;
+    }
+    button.primary:hover { opacity: 0.9; }
+    button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .error { color: #e53e3e; font-size: 0.875rem; margin-bottom: 14px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Mon App</h1>
+    <p class="subtitle">Connectez-vous ou créez un compte gratuit</p>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('login')">Connexion</button>
+      <button class="tab" onclick="showTab('register')">Inscription</button>
+    </div>
+
+    <div id="error" class="error"></div>
+
+    <form id="form" onsubmit="submit(event)">
+      <label>Email</label>
+      <input type="email" id="email" required autocomplete="email" />
+      <label>Mot de passe</label>
+      <input type="password" id="password" required autocomplete="current-password" minlength="8" />
+      <button type="submit" class="primary" id="btn">Se connecter</button>
+    </form>
+  </div>
+
+  <script>
+    let mode = 'login';
+
+    function showTab(tab) {
+      mode = tab;
+      document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'login')));
+      document.getElementById('btn').textContent = tab === 'login' ? 'Se connecter' : "Créer mon compte";
+      document.getElementById('error').style.display = 'none';
+    }
+
+    async function submit(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn');
+      const errEl = document.getElementById('error');
+      errEl.style.display = 'none';
+      btn.disabled = true;
+
+      const body = {
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value,
+      };
+
+      try {
+        const res = await fetch(`/api/auth/${mode}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        localStorage.setItem('token', data.token);
+        window.location.href = '/dashboard.html';
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    if (localStorage.getItem('token')) window.location.href = '/dashboard.html';
+  </script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Mon App</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: #f7f8fc;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: #1a1a2e;
+    }
+    nav {
+      background: white;
+      border-bottom: 1px solid #eee;
+      padding: 0 32px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    nav .logo { font-weight: 700; font-size: 1.2rem; background: linear-gradient(135deg,#667eea,#764ba2); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    nav .actions { display: flex; align-items: center; gap: 16px; }
+    .email-label { font-size: 0.9rem; color: #666; }
+    button { cursor: pointer; border: none; border-radius: 8px; font-size: 0.9rem; font-weight: 600; padding: 8px 16px; }
+    .btn-ghost { background: none; color: #666; }
+    .btn-ghost:hover { background: #f0f0f0; }
+
+    main { max-width: 800px; margin: 48px auto; padding: 0 24px; }
+    h1 { font-size: 1.8rem; margin-bottom: 8px; }
+    .greeting { color: #666; margin-bottom: 40px; }
+
+    .plan-card {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      margin-bottom: 24px;
+    }
+    .plan-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 100px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 16px;
+    }
+    .badge-free { background: #eee; color: #666; }
+    .badge-pro { background: linear-gradient(135deg,#667eea,#764ba2); color: white; }
+    .plan-card h2 { font-size: 1.3rem; margin-bottom: 8px; }
+    .plan-card p { color: #666; line-height: 1.6; margin-bottom: 24px; }
+    .features { list-style: none; margin-bottom: 28px; }
+    .features li { padding: 6px 0; color: #444; font-size: 0.95rem; }
+    .features li::before { content: '✓  '; color: #667eea; font-weight: 700; }
+    .features li.locked { color: #aaa; }
+    .features li.locked::before { content: '✗  '; color: #ddd; }
+
+    .btn-upgrade {
+      background: linear-gradient(135deg,#667eea,#764ba2);
+      color: white;
+      padding: 12px 28px;
+      font-size: 1rem;
+    }
+    .btn-upgrade:hover { opacity: 0.9; }
+    .btn-manage { background: #f0f0f0; color: #444; padding: 12px 28px; font-size: 1rem; }
+    .btn-manage:hover { background: #e5e5e5; }
+
+    .success-banner {
+      background: #d4edda; color: #155724; border-radius: 10px;
+      padding: 14px 20px; margin-bottom: 24px; display: none; font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <span class="logo">Mon App</span>
+    <div class="actions">
+      <span class="email-label" id="nav-email"></span>
+      <button class="btn-ghost" onclick="logout()">Déconnexion</button>
+    </div>
+  </nav>
+
+  <main>
+    <div class="success-banner" id="success-banner">
+      🎉 Votre compte est maintenant Pro ! Merci pour votre soutien.
+    </div>
+
+    <h1 id="greeting">Bonjour !</h1>
+    <p class="greeting">Bienvenue dans votre dashboard.</p>
+
+    <div class="plan-card" id="plan-card">
+      <div class="plan-badge badge-free" id="plan-badge">Free</div>
+      <h2 id="plan-title">Plan gratuit</h2>
+      <p id="plan-desc">Vous utilisez actuellement le plan gratuit. Passez Pro pour débloquer toutes les fonctionnalités.</p>
+      <ul class="features" id="features"></ul>
+      <div id="plan-action"></div>
+    </div>
+  </main>
+
+  <script>
+    const FREE_FEATURES = [
+      { label: 'Accès aux fonctionnalités de base', available: true },
+      { label: '5 projets maximum', available: true },
+      { label: 'Support communautaire', available: true },
+      { label: 'Projets illimités', available: false },
+      { label: 'Support prioritaire', available: false },
+      { label: 'Export avancé', available: false },
+    ];
+
+    const PRO_FEATURES = [
+      { label: 'Accès aux fonctionnalités de base', available: true },
+      { label: 'Projets illimités', available: true },
+      { label: 'Support prioritaire', available: true },
+      { label: 'Export avancé', available: true },
+      { label: 'Accès aux futures fonctionnalités', available: true },
+    ];
+
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/';
+
+    async function authFetch(url, opts = {}) {
+      return fetch(url, { ...opts, headers: { ...opts.headers, Authorization: `Bearer ${token}` } });
+    }
+
+    async function load() {
+      const res = await authFetch('/api/auth/me');
+      if (!res.ok) { localStorage.removeItem('token'); window.location.href = '/'; return; }
+      const user = await res.json();
+
+      document.getElementById('nav-email').textContent = user.email;
+      document.getElementById('greeting').textContent = `Bonjour, ${user.email.split('@')[0]} !`;
+
+      const isPro = user.plan === 'pro';
+      const badge = document.getElementById('plan-badge');
+      badge.textContent = isPro ? 'Pro' : 'Free';
+      badge.className = `plan-badge ${isPro ? 'badge-pro' : 'badge-free'}`;
+
+      document.getElementById('plan-title').textContent = isPro ? 'Plan Pro' : 'Plan gratuit';
+      document.getElementById('plan-desc').textContent = isPro
+        ? 'Vous avez accès à toutes les fonctionnalités. Gérez votre abonnement ci-dessous.'
+        : 'Passez Pro pour débloquer toutes les fonctionnalités.';
+
+      const features = isPro ? PRO_FEATURES : FREE_FEATURES;
+      document.getElementById('features').innerHTML = features
+        .map(f => `<li class="${f.available ? '' : 'locked'}">${f.label}</li>`)
+        .join('');
+
+      const actionEl = document.getElementById('plan-action');
+      if (isPro) {
+        actionEl.innerHTML = `<button class="btn-manage" onclick="manageBilling()">Gérer mon abonnement</button>`;
+      } else {
+        actionEl.innerHTML = `<button class="btn-upgrade" onclick="upgrade()">Passer à Pro →</button>`;
+      }
+
+      if (new URLSearchParams(location.search).get('upgraded') === '1') {
+        document.getElementById('success-banner').style.display = 'block';
+        history.replaceState({}, '', '/dashboard.html');
+      }
+    }
+
+    async function upgrade() {
+      const res = await authFetch('/api/stripe/create-checkout', { method: 'POST' });
+      const { url, error } = await res.json();
+      if (error) return alert(error);
+      window.location.href = url;
+    }
+
+    async function manageBilling() {
+      const res = await authFetch('/api/stripe/billing-portal', { method: 'POST' });
+      const { url, error } = await res.json();
+      if (error) return alert(error);
+      window.location.href = url;
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      window.location.href = '/';
+    }
+
+    load();
+  </script>
+</body>
+</html>
